@@ -497,8 +497,8 @@ function gangPanel(b, gi) {
     return `
       <tr class="${[f.unavailable?.length && 'unavailable', pet && 'pet'].filter(Boolean).join(' ')}">
         <td>${cell}</td>
-        <td><input data-bind="gangs.${gi}.fighters.${i}.name" value="${esc(f.name)}" aria-label="Name"></td>
-        <td><input data-bind="gangs.${gi}.fighters.${i}.type" value="${esc(f.type)}" aria-label="Type"></td>
+        <td><input data-bind="gangs.${gi}.fighters.${i}.name" value="${esc(f.name)}" title="${esc(f.name)}" aria-label="Name"></td>
+        <td><input data-bind="gangs.${gi}.fighters.${i}.type" value="${esc(f.type)}" title="${esc(f.type)}" aria-label="Type"></td>
         <td>${owner}${notes} ${badges}</td>
         <td><button data-action="remove-fighter" data-gang="${gi}" data-id="${esc(f.id)}" title="Remove fighter">✕</button></td>
       </tr>`;
@@ -547,6 +547,7 @@ function gangPanel(b, gi) {
       ${g.fighters.length ? `
         ${crewPanel(b, gi)}
         <div class="scroll"><table class="fighters">
+          <colgroup><col class="c-crew"><col class="c-name"><col class="c-type"><col><col class="c-remove"></colgroup>
           <thead><tr><th>Crew</th><th>Name</th><th>Type</th><th>Notes</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
