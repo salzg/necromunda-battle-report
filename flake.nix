@@ -25,6 +25,9 @@
       env = pkgs: {
         PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
         PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+        # Fonts for headless Chromium; without them (e.g. in aibox) text
+        # renders as nothing in screenshots.
+        FONTCONFIG_FILE = "${pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; }}";
       };
     in
     {
