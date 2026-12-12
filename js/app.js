@@ -6,7 +6,7 @@ import {
   SCENARIOS, SIDE_JOBS, SIDE_JOB_TABLES, sideJobTablesFor, OOA_CAUSES, LASTING_INJURIES, LASTING_DAMAGE,
   OOA_RULES, SI_CAUSES, SI_RULES, causesFor,
   DEPLOYMENTS, CREW_TABLE, crewMethodName, isPet, isSupport, isSpyrer, isSpyreHunters, spyrerLimit,
-  TERRITORIES, TERRITORY_GROUPS, territoryOf, isHouse, isStakeable, CAMPAIGN_PHASES, phaseForCycle, ESCAPE_RESULTS,
+  TERRITORIES, TERRITORY_GROUPS, territoryOf, isHouse, isStakeable, CAMPAIGN_PHASES, ESCAPE_RESULTS,
 } from './rules.js';
 import {
   uid, STATUS, newBattle, scenarioSetup, newRound, replay, sideJobDef, loadAll, saveAll, validateImport,
@@ -343,10 +343,14 @@ function campaignCard(b) {
     <section class="card">
       <h2>Campaign</h2>
       <div class="grid">
-        <label>Cycle<input type="number" min="1" max="20" class="num" data-change="set-cycle" value="${c.cycle ?? ''}" placeholder="—"></label>
-        <label>Phase<select data-change="set-phase">${Object.entries(CAMPAIGN_PHASES).map(([k, p]) => opt(k, p.name, k === c.phase)).join('')}</select></label>
+        <label>Phase<select data-change="set-phase">${Object.entries(CAMPAIGN_PHASES).map(([k, p]) =>
+          opt(k, p.cycles ? `${p.name} (${p.cycles} cycle${p.cycles === 1 ? '' : 's'})` : p.name, k === c.phase)).join('')}</select></label>
+        <label>Cycle of this phase<input type="number" min="1" max="20" class="num" data-change="set-cycle" value="${c.cycle ?? ''}"
+          placeholder="—"${c.phase === 'none' ? ' disabled' : ''}></label>
         <label>Territory Staked<select data-change="set-territory">${opt('', 'none', !t)}${options}</select></label>
       </div>
+      ${c.phaseInferred ? `<p class="notice small">Phase inferred from the campaign's battles (${esc(c.phaseInferred)});
+        Mundamanager does not report the phase. Change it above if it is wrong.</p>` : ''}
       ${reload ? `<div class="row wrap">${reload}</div>` : ''}
       ${tdef ? `<ul class="plain small help">
           <li><strong>${esc(tdef.name)}${tdef.house ? ` (${esc(TERRITORY_GROUPS[tdef.house])})` : ''}</strong>${owner ? `, held by ${esc(owner.name)}` : ''}</li>
@@ -983,7 +987,8 @@ function afterView(b) {
       ${lasting || '<p class="muted">No Lasting Injuries recorded.</p>'}
     </section>
     ${t ? `<section class="card"><h2>2. Reassign Territory</h2>${territory}</section>` : ''}
-    <h2 class="section-title">3. Rewards <small class="muted">${esc(am.phase.name)}</small></h2>
+    <h2 class="section-title">3. Rewards <small class="muted">${esc(am.phase.name)}${
+      b.campaign.phase !== 'none' && b.campaign.cycle ? `, cycle ${b.campaign.cycle}` : ''}</small></h2>
     ${b.campaign.phase === 'none' ? '<p class="muted small">Set the campaign phase in Setup for the credits and Reputation of the campaign.</p>' : ''}
     <div class="sides many" style="--n: ${Math.min(b.gangs.length, 3)}">${rewards}</div>
     <p class="small muted">Reputation gains are applied before losses; Reputation never drops below 1. XP is listed in the report.</p>`;
@@ -1045,7 +1050,8 @@ function importDialog(b) {
         <li><button class="pick" data-action="mm-use-challenge" data-id="${esc(c.id)}"${busy}>
           <strong>${esc(c.participants.filter((p) => p.role === 'attacker').map((p) => gangName(p.gangId)).join(' & '))}</strong> vs
           <strong>${esc(c.participants.filter((p) => p.role !== 'attacker').map((p) => gangName(p.gangId)).join(' & '))}</strong>
-          <small class="muted">${esc([c.scenario, c.territory?.name, c.cycle && `cycle ${c.cycle}`, c.date].filter(Boolean).join(' · '))}</small>
+          <small class="muted">${esc([c.scenario, c.territory?.name,
+            c.phase ? `${CAMPAIGN_PHASES[c.phase.phase].name} cycle ${c.phase.cycle}` : c.cycle && `cycle ${c.cycle}`, c.date].filter(Boolean).join(' · '))}</small>
         </button></li>`).join('')}</ul>`
     : d.campaign && !d.campaign.challenges ? '<p class="small muted">Refresh the campaign to see its open challenges.</p>' : '';
   const source = d.campaign ? `
@@ -1285,8 +1291,15 @@ function useChallenge(b, d, id) {
   want.forEach((p, gi) => { b.gangs[gi].side = p.side; });
   d.picks = b.gangs.map((g, gi) => want[gi]?.gangId ?? '');
   b.attacker = 0;
-  b.campaign.cycle = c.cycle;
-  b.campaign.phase = phaseForCycle(c.cycle);
+  // The API has no phase; it is inferred from the battles' cycles (see
+  // inferPhases) and marked as such until the user sets it.
+  if (c.phase) {
+    b.campaign.phase = c.phase.phase;
+    b.campaign.cycle = c.phase.cycle;
+    b.campaign.phaseInferred = c.phase.reason;
+  } else {
+    b.campaign.cycle = c.cycle;
+  }
   b.campaign.challengeId = c.id;
   if (c.territory) {
     const known = d.campaign.territories?.find((x) => x.id === c.territory.id || x.name === c.territory.name);
@@ -1651,11 +1664,11 @@ const changeActions = {
   'set-cycle'(el, b) {
     const n = parseInt(el.value, 10);
     b.campaign.cycle = Number.isInteger(n) && n > 0 ? n : null;
-    b.campaign.phase = phaseForCycle(b.campaign.cycle);
     commit();
   },
   'set-phase'(el, b) {
     b.campaign.phase = el.value;
+    delete b.campaign.phaseInferred;
     commit();
   },
   'set-territory'(el, b) {

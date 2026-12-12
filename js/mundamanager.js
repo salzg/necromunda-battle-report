@@ -139,6 +139,7 @@ export function normaliseCampaign(json) {
   const territories = (json.available_territories || []).map((t) => ({
     id: str(t.id), name: str(t.name), ownerGangId: str(t.owning_gangs?.[0]?.id ?? t.gang_id ?? ''),
   }));
+  const phases = inferPhases(json.battle_logs || []);
   // Challenges not played yet; participants carry the attacker/defender roles.
   const challenges = (json.battle_logs || []).filter((l) => String(l.status ?? '').startsWith('challenge')).map((l) => {
     let participants = l.participants;
@@ -153,6 +154,7 @@ export function normaliseCampaign(json) {
       territory: l.territory_name ? { id: str(l.campaign_territory_id), name: str(l.territory_name) } : null,
       participants: (participants || []).map((p) => ({ role: str(p.role), gangId: str(p.gang_id) })).filter((p) => p.gangId),
       date: str(l.created_at).slice(0, 10),
+      phase: phases.get(l) ?? null,
     };
   });
   return { id: str(json.campaign?.id), name: str(json.campaign?.campaign_name), gangs, territories, challenges };
@@ -188,6 +190,45 @@ export function normaliseGang(json) {
       unavailable: UNAVAILABLE.filter((flag) => f[flag] === true), // reasons the fighter cannot take part in this battle
     }))),
   };
+}
+
+// The API has no campaign phase, only each battle's cycle. The phase is
+// inferred from the cycles in date order (Core campaign: Occupation, Downtime
+// without battles, Takeover):
+//   - cycles counted per phase: a drop in the cycle number starts the next
+//     phase with battles (Occupation -> Takeover);
+//   - cycles counted across the campaign: a cycle above 3 without a drop
+//     means 1-3 Occupation, 4 Downtime, 5-7 Takeover.
+// Returns a Map from battle log to { phase, cycle, reason }.
+// The API has no campaign phase, only each battle's cycle. Campaigns are
+// expected to number cycles across the whole campaign in Mundamanager
+// (Core campaign: 1-3 Occupation, 4 Downtime, 5-7 Takeover cycles 1-3), so a
+// cycle above 3 gives the phase directly. Campaigns that count cycles per
+// phase instead are still recognised while no cycle is above 3: a drop in
+// the cycle number (in date order) starts the next phase with battles
+// (Occupation -> Takeover, Downtime has none).
+// Returns a Map from battle log to { phase, cycle, reason }.
+export function inferPhases(logs) {
+  const sorted = [...logs].filter((l) => Number.isInteger(l.cycle))
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const out = new Map();
+  const campaignWide = sorted.some((l) => l.cycle > 3);
+  let restarts = 0;
+  let prev = 0;
+  for (const l of sorted) {
+    if (campaignWide) {
+      const phase = l.cycle <= 3 ? 'occupation' : l.cycle === 4 ? 'downtime' : 'takeover';
+      const cycle = l.cycle <= 3 ? l.cycle : l.cycle === 4 ? 1 : l.cycle - 4;
+      out.set(l, { phase, cycle, reason: `campaign cycle ${l.cycle} is ${phase} cycle ${cycle}` });
+      continue;
+    }
+    if (l.cycle < prev) restarts++;
+    prev = l.cycle;
+    out.set(l, restarts === 0
+      ? { phase: 'occupation', cycle: l.cycle, reason: `campaign cycle ${l.cycle}, no cycle above 3 yet` }
+      : { phase: 'takeover', cycle: l.cycle, reason: 'the cycle count restarted after the Occupation battles' });
+  }
+  return out;
 }
 
 // ---- public API -----------------------------------------------------------

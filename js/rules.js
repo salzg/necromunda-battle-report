@@ -241,18 +241,22 @@ export function isPriorityTarget(fighter) {
 
 // Campaign phases (Core Rulebook campaign): rewards after each battle.
 // Dice are rolled by the players and entered; 'x10' multiplies the roll.
+// Cycles are counted within each phase (Takeover starts again at cycle 1);
+// `cycles` is the usual length, which the Arbitrator may change.
 export const CAMPAIGN_PHASES = {
   none: { name: 'No campaign / one-off battle' },
   occupation: {
-    name: 'Occupation (cycles 1-3)',
+    name: 'Occupation',
+    cycles: 3,
     win: { dice: '2D3', times: 10, reputation: 1 },
     loss: { dice: 'D3', times: 10 },
     draw: { dice: 'D3', times: 10 },
     sideJob: { dice: 'D3', times: 10 },
   },
-  downtime: { name: 'Downtime (cycle 4)' },
+  downtime: { name: 'Downtime', cycles: 1 },
   takeover: {
-    name: 'Takeover (cycles 5-7)',
+    name: 'Takeover',
+    cycles: 3,
     win: { dice: '2D6', times: 10, reputation: 2 },
     loss: { dice: 'D6', times: 10 },
     draw: { dice: 'D6', times: 10 },
@@ -260,8 +264,6 @@ export const CAMPAIGN_PHASES = {
     territoryLostReputation: -1,
   },
 };
-// Default phase for a cycle number (the Arbitrator may change the lengths).
-export const phaseForCycle = (cycle) => (!cycle ? 'none' : cycle <= 3 ? 'occupation' : cycle === 4 ? 'downtime' : 'takeover');
 
 // Escape table (D6) for Captured models, rolled in the Wrap-up.
 export const ESCAPE_RESULTS = {

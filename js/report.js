@@ -88,7 +88,8 @@ export function toMarkdown(raw) {
   const c = battle.campaign;
   if (c && (c.phase !== 'none' || c.cycle || c.territory)) {
     const t = c.territory && territoryOf(raw.campaign.territory.name);
-    out.push([c.cycle && `Cycle ${c.cycle}`, c.phase !== 'none' && CAMPAIGN_PHASES[c.phase]?.name.replace(/ \(.*/, ''),
+    const phase = c.phase !== 'none' && CAMPAIGN_PHASES[c.phase]?.name;
+    out.push([phase && (c.cycle ? `${phase}, cycle ${c.cycle}` : phase), !phase && c.cycle && `Cycle ${c.cycle}`,
       c.territory && `Territory Staked: **${c.territory.name}**`].filter(Boolean).join(' · '));
     if (t) out.push('', `*${t.effect}*`);
     out.push('');
@@ -221,7 +222,7 @@ function afterTheBattle(battle) {
     return [`**${battle.gangs[r.gang].name}**: ${r.credits} credits, ${r.reputation > 0 ? '+' : ''}${r.reputation} Reputation${r.open ? ` (${r.open} still to roll)` : ''}`,
       '', ...lines, ''];
   }).flat();
-  if (rewards.length) out.push(`## Rewards${am.phase.win ? ` (${am.phase.name.replace(/ \(.*/, '')})` : ''}`, '', ...rewards);
+  if (rewards.length) out.push(`## Rewards${am.phase.win ? ` (${am.phase.name})` : ''}`, '', ...rewards);
   return out;
 }
 
