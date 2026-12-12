@@ -276,6 +276,8 @@ button.pick { width: 100%; justify-content: flex-start; text-align: left; flex-w
 
 @media print {
   body { background: #fff; }
-  .top, .card:not(:has(.report)), .card > .row { display: none; }
+  .top, .site-footer, .card:not(:has(.report)), .card > .row { display: none; }
   .card { border: 0; padding: 0; background: none; }
 }
+
+.site-footer { max-width: 1800px; margin: 0 auto; padding: 0 clamp(12px, 2vw, 32px) 24px; color: var(--muted); font-size: .8rem; }

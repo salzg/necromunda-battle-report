@@ -41,6 +41,20 @@ the same way.
    The report lists the Lasting Injuries, rewards and the XP each fighter
    earned.
 
+## Hosting on GitHub Pages
+
+`.github/workflows/pages.yml` publishes the site on every push to `main`
+(or by hand from the Actions tab). It checks the JavaScript syntax and
+uploads only `index.html`, `css/`, `js/` and `LICENSE`, so nothing else in
+the repository ends up on the site.
+
+One-time setup in the repository on GitHub: **Settings → Pages → Build and
+deployment → Source: GitHub Actions**. The site is then served at
+`https://<user>.github.io/<repository>/`. All paths are relative and the
+views use `#/…` routes, so it works under that subpath and survives reloads.
+Battles stay in each visitor's browser (`localStorage`); Mundamanager is
+called directly from the browser (its API allows any origin).
+
 ## Design
 
 - `js/battle.js`: a battle is setup data plus an ordered event log per round.
