@@ -130,6 +130,8 @@ export function upgrade(b) {
 // A battle has battle.sides sides (2 or more), each with one or more gangs.
 export const sidesOf = (battle) => [...Array(battle.sides ?? 2).keys()];
 export const gangsOfSide = (battle, side) => battle.gangs.map((g, gi) => gi).filter((gi) => battle.gangs[gi].side === side);
+// Gangs on the same side as gang gi (itself included): their models are friendly.
+export const alliedGangs = (battle, gi) => gangsOfSide(battle, battle.gangs[gi].side);
 export const enemyGangs = (battle, gi) => battle.gangs.map((g, i) => i).filter((i) => battle.gangs[i].side !== battle.gangs[gi].side);
 export const sideName = (battle, side) => gangsOfSide(battle, side).map((gi) => battle.gangs[gi].name).join(' & ') || `Side ${side + 1}`;
 export const battleTitle = (b) => b.title || sidesOf(b).map((s) => sideName(b, s)).join(' vs ');
@@ -207,11 +209,13 @@ export function replay(battle) {
   const award = (gi, fighterId, points, reason, round, eventId) =>
     xp.log[gi].push({ fighterId, xp: points, reason, round, eventId });
   // Mentor: +1 XP to the model that just gained XP, from a friendly Fighter
-  // (same gang) who passed their Leadership check.
+  // (same gang or an allied gang on the same side) who passed their
+  // Leadership check.
   const mentor = (gi, fighterId, mentorId, round, eventId, warnings) => {
     if (!mentorId || mentorId === fighterId) return;
-    if (gangOf(battle, mentorId) !== gi) {
-      warnings.push(`${fighterName(battle, gi, mentorId)} is not in the same gang as ${fighterName(battle, gi, fighterId)} (no Mentor XP).`);
+    const mg = gangOf(battle, mentorId);
+    if (mg < 0 || battle.gangs[mg].side !== battle.gangs[gi].side) {
+      warnings.push(`${fighterName(battle, mg, mentorId)} is not friendly to ${fighterName(battle, gi, fighterId)} (no Mentor XP).`);
       return;
     }
     award(gi, fighterId, 1, `Mentor (${fighterName(battle, gi, mentorId)})`, round, eventId);
@@ -359,19 +363,23 @@ export function replay(battle) {
         case 'recovery':
           if (cur !== STATUS.SI) warnings.push(`${name} made a Recovery test but is not Seriously Injured.`);
           if (cur === STATUS.SI) {
-            // Assistance: a friendly Fighter within 1", neither Engaged nor
-            // Seriously Injured; Vehicles can neither assist nor be assisted.
+            // Assistance: a friendly Fighter (own gang or an allied gang on
+            // the same side) within 1", neither Engaged nor Seriously
+            // Injured; Vehicles can neither assist nor be assisted. The XP
+            // goes to the helper's own gang.
             let helper = ev.assistedBy ?? null;
+            const hg = helper ? gangOf(battle, helper) : -1;
             if (helper && f?.isVehicle) {
               warnings.push(`${name} is a Vehicle and cannot be assisted (no XP).`);
               helper = null;
-            } else if (helper && (status[g][helper] !== STATUS.ACTIVE || fighter(battle, g, helper)?.isVehicle)) {
-              warnings.push(`${fighterName(battle, g, helper)} cannot assist: they must be an Active Fighter of the same gang (no XP).`);
+            } else if (helper && (hg < 0 || battle.gangs[hg].side !== battle.gangs[g].side
+              || status[hg][helper] !== STATUS.ACTIVE || fighter(battle, hg, helper)?.isVehicle)) {
+              warnings.push(`${fighterName(battle, hg, helper)} cannot assist: they must be a friendly Active Fighter (no XP).`);
               helper = null;
             }
             if (ev.result === 'recovered' && helper) {
-              award(g, helper, 1, `assisted ${name}'s Recovery`, round.n, ev.id);
-              mentor(g, helper, ev.mentorBy, round.n, ev.id, warnings);
+              award(hg, helper, 1, `assisted ${name}'s Recovery`, round.n, ev.id);
+              mentor(hg, helper, ev.mentorBy, round.n, ev.id, warnings);
             }
             if (ev.result === 'recovered') status[g][ev.fighterId] = STATUS.ACTIVE;
             else if (ev.result === 'out_of_action') takeOutOfAction('recovery');

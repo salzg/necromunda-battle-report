@@ -10,7 +10,7 @@ import {
 } from './rules.js';
 import {
   uid, STATUS, newBattle, scenarioSetup, newRound, replay, sideJobDef, loadAll, saveAll, validateImport,
-  crewSpec, petsOf, inStartingCrew, canHold, sidesOf, gangsOfSide, enemyGangs, sideName, battleTitle, gangOf,
+  crewSpec, petsOf, inStartingCrew, canHold, sidesOf, gangsOfSide, enemyGangs, alliedGangs, sideName, battleTitle, gangOf,
   emptyGang, gangLabel, hasSubtype, onBattlefield,
 } from './battle.js';
 import { aftermath, outcomeOf } from './aftermath.js';
@@ -707,11 +707,12 @@ function eventForm(b, snap, gi, f) {
     submit = `<button class="primary">Record ${ooa ? 'Out of Action' : 'Serious Injury'}</button>`;
   } else {
     // Recovery test. Vehicles can neither be assisted nor assist.
-    const helpers = f.isVehicle ? [] : b.gangs[gi].fighters.filter((h) => h.id !== f.id && !h.isVehicle
-      && snap.live[gi][h.id] === STATUS.ACTIVE);
+    // Friendly: own gang and allied gangs on the same side.
+    const friends = alliedGangs(b, gi);
+    const helpers = fighterOpts(b, friends, (h, hg) => h.id !== f.id && !h.isVehicle && snap.live[hg][h.id] === STATUS.ACTIVE);
     fields = `
-      ${f.isVehicle ? '' : `<label>Assisted by<select name="assistedBy">${opt('', 'nobody')}${helpers.map((h) => opt(h.id, h.name)).join('')}</select></label>
-      ${mentorSelect(b, snap, [gi], 'mentorBy', null, f.id)}
+      ${f.isVehicle ? '' : `<label>Assisted by<select name="assistedBy">${opt('', 'nobody')}${helpers}</select></label>
+      ${mentorSelect(b, snap, friends, 'mentorBy', null, f.id)}
       <label class="check"><input type="checkbox" name="treatAlly"> Treat Ally / outside own activation</label>`}
       ${lasting}${note}`;
     submit = `
@@ -792,7 +793,7 @@ function endPhase(b, ri, snap) {
       ${opt('', 'Fighter for XP…', !c.holder)}${able}</select>`;
     // Mentor only matters when the holder gains the XP (once per battle).
     const hg = c.holder ? gangOf(b, c.holder) : -1;
-    return holder + (c.holderXp ? mentorSelect(b, snap, [hg], 'mentor', round.mentors?.[c.objective.id], c.holder,
+    return holder + (c.holderXp ? mentorSelect(b, snap, alliedGangs(b, hg), 'mentor', round.mentors?.[c.objective.id], c.holder,
       ` data-change="set-mentor" data-obj="${esc(c.objective.id)}"`) : '');
   };
   // Burn Them Out: only the other side can control an objective in a side's zone.
