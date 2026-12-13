@@ -46,7 +46,9 @@ the same way.
 `.github/workflows/pages.yml` publishes the site on every push to `main`
 (or by hand from the Actions tab). It checks the JavaScript syntax and
 uploads only `index.html`, `css/`, `js/` and `LICENSE`, so nothing else in
-the repository ends up on the site.
+the repository ends up on the site. It also adds an import map that gives
+every script a `?v=<commit>` URL, so browsers never mix cached scripts of
+an older deployment with new ones.
 
 One-time setup in the repository on GitHub: **Settings → Pages → Build and
 deployment → Source: GitHub Actions**. The site is then served at

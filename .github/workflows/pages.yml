@@ -33,6 +33,18 @@ jobs:
           cp -r index.html css js _site/
           cp LICENSE _site/
           touch _site/.nojekyll
+      # Pages lets browsers cache files for 10 minutes, so after a deploy a
+      # browser could run a mix of old and new modules. An import map gives
+      # every module a URL with the commit, so a new index.html always loads
+      # a matching set.
+      - name: Version the scripts
+        run: |
+          v="${GITHUB_SHA::8}"
+          map=""
+          for f in js/*.js; do map="$map\"./$f\": \"./$f?v=$v\", "; done
+          tag="<script type=\"importmap\">{\"imports\": {${map%, }}}</script>"
+          sed -i "s#<script type=\"module\" src=\"js/app.js\"></script>#$tag\n  <script type=\"module\" src=\"js/app.js?v=$v\"></script>#" _site/index.html
+          grep -q "importmap" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
